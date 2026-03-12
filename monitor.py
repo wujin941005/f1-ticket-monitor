@@ -19,9 +19,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import requests
-import urllib3
-
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+from curl_cffi import requests as cffi_requests
 
 # ── 2026 F1 中国大奖赛 · 上海国际赛车场 · 3月13-15日 ──────────
 # show_dynamic_data API 是公开的，返回看台级别的售票状态
@@ -52,10 +50,9 @@ STATUS_TEXT = {
 # 连续错误超过此值时，通过 Bark 报警
 ERROR_ALERT_THRESHOLD = 5
 
-# 复用连接，避免每次请求都建 TCP/TLS 握手
-session = requests.Session()
+# 模拟 Chrome TLS 指纹，绕过阿里云 CDN 反爬检测
+session = cffi_requests.Session(impersonate="chrome")
 session.headers.update(HEADERS)
-session.verify = False
 
 log = logging.getLogger("f1")
 
@@ -94,8 +91,6 @@ def check_ticket(show_id: str) -> str:
         if ok and data.get("data"):
             return data["data"].get("showDetailStatus", "UNKNOWN")
         log.warning("异常响应: %s", data)
-    except requests.exceptions.Timeout:
-        log.warning("请求超时: %s", show_id)
     except Exception as e:
         log.warning("请求失败: %s - %s", show_id, e)
     return "ERROR"
